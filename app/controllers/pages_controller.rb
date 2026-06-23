@@ -58,6 +58,13 @@ class PagesController < ApplicationController
       through a real phone/SIM the user controls. Message content is encrypted at
       rest, never logged, and pruned within minutes — no browsable history.
 
+      ## Register (self-serve, free)
+      - POST #{host}/registration with JSON {"nickname": "...", "password": "..."}
+        (both optional — omit to be issued credentials). Returns login credentials
+        + the Android app download link. Hand them to the human: they install the
+        app, sign in, connect a phone, and share a SIM — then they mint an MCP
+        token (below) to connect you.
+
       ## Connect
       - MCP endpoint: #{host}/mcp  (Streamable HTTP, `Authorization: Bearer <token>`)
       - URL-with-token form: #{host}/mcp/<token>  (for clients that only take a URL)
@@ -78,14 +85,19 @@ class PagesController < ApplicationController
 
   # robots.txt — host-aware so it stays correct on any self-hosted instance.
   # AI crawlers are welcome (default-allow); only auth/token/API paths are off-limits.
+  # Stripebot gets an explicit group so SimLink is discoverable in the Stripe
+  # Directory (https://docs.stripe.com/directory). Per RFC 9309 a named group is
+  # used *instead of* `*`, so the private-path disallows are repeated for it.
   def robots
     private_paths = %w[
       /mcp /api/ /up /session /registration
       /dashboard /messages /sim_cards /mcp_tokens /setup /pairing /download
     ]
     body = +"# SimLink — SMS for AI agents. Search crawlers and AI agents welcome.\n"
-    body << "User-agent: *\n"
-    private_paths.each { |p| body << "Disallow: #{p}\n" }
+    %w[Stripebot *].each do |agent|
+      body << "\nUser-agent: #{agent}\n"
+      private_paths.each { |p| body << "Disallow: #{p}\n" }
+    end
     body << "\nSitemap: #{request.base_url}/sitemap.xml\n"
     render plain: body, content_type: "text/plain"
   end

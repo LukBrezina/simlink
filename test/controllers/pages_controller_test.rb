@@ -59,13 +59,15 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "text/plain", @response.media_type
     assert_match "/mcp", @response.body
     assert_match "send_sms", @response.body
+    assert_match "/registration", @response.body
   end
 
-  test "robots.txt welcomes crawlers, hides private paths, and links the sitemap" do
+  test "robots.txt welcomes crawlers (incl. Stripe's), hides private paths, and links the sitemap" do
     get "/robots.txt"
     assert_response :success
     assert_equal "text/plain", @response.media_type
     assert_match "User-agent: *", @response.body
+    assert_match "User-agent: Stripebot", @response.body # discoverable in the Stripe Directory
     assert_match "Disallow: /mcp", @response.body
     assert_match %r{Sitemap: https?://[^/]+/sitemap\.xml}, @response.body
   end

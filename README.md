@@ -52,6 +52,37 @@ short version for Claude Code:
 claude mcp add --transport http sms "https://your-host/mcp/<MCP_TOKEN>"
 ```
 
+### Agents can self-register
+
+An agent that discovers SimLink can create an account for its human without a
+browser — POST JSON to `/registration` and get back working credentials plus the
+app-install link:
+
+```bash
+curl -sX POST https://your-host/registration \
+  -H 'Content-Type: application/json' -d '{}'
+# → {"nickname":"agent-…","password":"…","login_url":…,"app_download_url":…,
+#    "apk_url":…,"mcp_endpoint":…,"next_steps":[…]}
+```
+
+`nickname`/`password` are optional — omit them to be issued credentials. The human
+then installs the app, signs in, connects a phone and shares a SIM, and mints an
+MCP token to finish the connection.
+
+## Get listed in the Stripe Directory
+
+SimLink advertises itself to agents that search the
+**[Stripe Directory](https://docs.stripe.com/directory)** (`stripe directory search`).
+The crawlable surface is already in place — `robots.txt` welcomes Stripe's `Stripebot`
+and `llms.txt` documents the self-register flow above. To go live on a hosted instance,
+opt in once on the account side:
+
+1. In Stripe → profile settings, **disable "Make your profile private"** and write a
+   plain-language, keyword-rich description (e.g. "SMS for AI agents — send & receive
+   texts from a real phone number over MCP").
+2. Let Stripe crawl `https://your-host` (the `Stripebot` rule above already allows it).
+3. Verify the listing: `stripe directory me`.
+
 ## Checks before you push (CI signoff)
 
 ```bash
