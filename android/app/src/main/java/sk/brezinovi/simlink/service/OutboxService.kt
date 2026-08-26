@@ -1,5 +1,6 @@
 package sk.brezinovi.simlink.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessaging
@@ -23,23 +25,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import android.app.PendingIntent
 
 /**
  * Foreground service that sends queued outbound SMS. Delivery is push-driven:
  * the server sends a content-free FCM "wake" ping (handled by SimMessagingService)
- * which triggers an immediate, non-blocking outbox pull. A slow fallback poll
- * catches anything a dropped/delayed push missed. No long-lived connections.
+ * which triggers an immediate, non-blocking outbox pull. A slow fallback tick
+ * catches anything a dropped/delayed push missed and doubles as the "phone is
+ * online" check-in. The tick is an AlarmManager allow-while-idle alarm, not a
+ * coroutine timer: with the screen off Android puts the CPU into Doze, where
+ * plain timers never fire and the network is cut — the alarm wakes the CPU and
+ * grants a short network window even then. No long-lived connections.
  */
 class OutboxService : Service() {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val sender by lazy { SmsSender(this) }
     private val api by lazy { ApiClient(this) }
-    private var looping = false
+    private var started = false
 
     override fun onCreate() {
         super.onCreate()
@@ -51,28 +55,32 @@ class OutboxService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startLoop()
-        // An FCM wake (or any caller) can request an immediate pull.
-        if (intent?.action == ACTION_PULL_NOW) {
-            scope.launch { pullAndSend() }
+        if (!started) {
+            started = true
+            scope.launch { runCatching { SimReporter.report(this@OutboxService) } }
+            registerFcmToken()
         }
+        // Every start (FCM wake, fallback tick, activity resume, sticky restart)
+        // pulls once and re-arms the fallback tick.
+        scope.launch { pullAndSend() }
+        scheduleTick()
         return START_STICKY
     }
 
-    private fun startLoop() {
-        if (looping) return
-        looping = true
-        scope.launch {
-            runCatching { SimReporter.report(this@OutboxService) }
-            runCatching { api.heartbeat() }
-            registerFcmToken()
-            // Slow fallback poll — push is the primary delivery path.
-            while (isActive) {
-                pullAndSend()
-                delay(FALLBACK_INTERVAL_MS)
-            }
-        }
+    private fun scheduleTick() {
+        // Same PendingIntent => replaces the previous tick.
+        getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + FALLBACK_INTERVAL_MS,
+            tickIntent()
+        )
     }
+
+    private fun tickIntent(): PendingIntent = PendingIntent.getForegroundService(
+        this, 0,
+        Intent(this, OutboxService::class.java).setAction(ACTION_PULL_NOW),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     private fun pullAndSend() {
         try {
@@ -113,7 +121,6 @@ class OutboxService : Service() {
     }
 
     override fun onDestroy() {
-        looping = false
         scope.cancel()
         super.onDestroy()
     }
@@ -163,7 +170,9 @@ class OutboxService : Service() {
         const val NOTIF_ID = 1
         const val CHANNEL_ID = "sms_relay"
         const val ACTION_PULL_NOW = "sk.brezinovi.simlink.PULL_NOW"
-        private const val FALLBACK_INTERVAL_MS = 90_000L
+        // Inexact and Doze-throttled (>= ~9 min in deep sleep); the server's
+        // online window (Device::ONLINE_WINDOW) is sized for that.
+        private const val FALLBACK_INTERVAL_MS = 5 * 60_000L
 
         fun start(context: Context) {
             if (!TokenStore.hasToken(context)) return

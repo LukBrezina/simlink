@@ -112,8 +112,6 @@ class ApiClient(context: Context) {
         post("$base/api/v1/sims", JSONObject().put("sims", arr))
     }
 
-    fun heartbeat() = post("$base/api/v1/heartbeat", JSONObject())
-
     /** Register/refresh the phone's FCM token so the server can send wake pings. */
     fun registerFcmToken(fcmToken: String) =
         post("$base/api/v1/fcm_token", JSONObject().put("fcm_token", fcmToken))

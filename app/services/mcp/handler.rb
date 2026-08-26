@@ -228,10 +228,6 @@ module Mcp
       end
     end
 
-    # A phone is considered online if it has checked in (any device API call,
-    # which the app does at least every 90s via its fallback poll) recently.
-    ONLINE_WINDOW = 3.minutes
-
     def device_status
       device = sim_card.device
       last_seen = device.last_seen_at
@@ -240,7 +236,7 @@ module Mcp
         phone_number: sim_card.phone_number,
         app_version: device.app_version,
         last_seen_at: last_seen&.iso8601,
-        online: last_seen.present? && last_seen > ONLINE_WINDOW.ago,
+        online: device.online?,
         shared_sims: device.sim_cards.shared.count
       }.compact
     end

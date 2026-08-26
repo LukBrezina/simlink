@@ -1,7 +1,7 @@
 <% content_for :title, "Home" %>
 
 <%
-  phone_online = @device&.last_seen_at && @device.last_seen_at > 2.minutes.ago
+  phone_online = @device&.online?
   step1_done = @device.present?
   step2_done = @shared_sims.any?
   step3_done = @tokens.any?

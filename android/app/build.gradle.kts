@@ -28,8 +28,8 @@ android {
         targetSdk = 35
         // Source of truth for the published version; env vars override for one-offs.
         // Bump both every release — Android won't install a lower versionCode.
-        versionCode = (System.getenv("VERSION_CODE")?.toIntOrNull()) ?: 6
-        versionName = System.getenv("VERSION_NAME") ?: "0.4.2"
+        versionCode = (System.getenv("VERSION_CODE")?.toIntOrNull()) ?: 7
+        versionName = System.getenv("VERSION_NAME") ?: "0.4.3"
     }
 
     buildFeatures {

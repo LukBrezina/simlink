@@ -1,9 +1,13 @@
 package sk.brezinovi.simlink
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,6 +67,21 @@ class MainActivity : HotwireActivity() {
         if (TokenStore.hasToken(this)) {
             Thread { SimReporter.report(this) }.start()
             OutboxService.start(this)
+        }
+        requestBatteryExemption()
+    }
+
+    // Without this, Doze/App Standby (and OEM battery managers) throttle or kill
+    // the relay while the phone sits locked. Distributed outside Google Play, so
+    // the direct request is allowed. Asked once per launch until granted.
+    private fun requestBatteryExemption() {
+        val pm = getSystemService(PowerManager::class.java)
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        runCatching {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:$packageName"))
+            )
         }
     }
 }

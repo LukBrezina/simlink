@@ -11,6 +11,16 @@ class Device < ApplicationRecord
   # generation (it lives on the phone; the server keeps only a SHA256 digest).
   attr_reader :token
 
+  # The app checks in (any device API call) every ~5 min while awake; in Doze
+  # Android throttles its allow-while-idle alarm to roughly one per 9 min, so
+  # the window has to cover two missed ticks. FCM wakes still deliver instantly
+  # regardless of this indicator.
+  ONLINE_WINDOW = 15.minutes
+
+  def online?
+    last_seen_at.present? && last_seen_at > ONLINE_WINDOW.ago
+  end
+
   def self.find_by_token(raw)
     return nil if raw.blank?
     find_by(token_digest: digest(raw))
