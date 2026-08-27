@@ -65,6 +65,12 @@ module Mcp
       error_response(id, INTERNAL_ERROR, "Internal error")
     end
 
+    # Direct tool invocation (used by the REST API). Returns the tool's
+    # structuredContent hash; raises Mcp::ToolError / ArgumentError on bad input.
+    def invoke(name, args)
+      tools_call({ "name" => name, "arguments" => args.stringify_keys.compact })[:structuredContent]
+    end
+
     private
 
     # ---- method results --------------------------------------------------

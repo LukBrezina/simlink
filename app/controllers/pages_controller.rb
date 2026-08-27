@@ -77,6 +77,13 @@ class PagesController < ApplicationController
         phone (inbox/sent). Two-step: start a read, then call again with the returned
         request_id to get the rows. Non-blocking.
 
+      ## REST (same token, no MCP client needed)
+      - POST #{host}/api/sms {"to","body"} — send (202, returns the queued message)
+      - GET  #{host}/api/sms?limit=&since= — recently sent messages + status
+      - POST #{host}/api/sms/fetch {"box","limit","since","address"} — start a phone read (202, request_id)
+      - GET  #{host}/api/sms/fetch/<request_id> — 202 while pending, 200 with the rows
+      Auth: `Authorization: Bearer <token>` (or ?token=). Errors: 401, 422 {"error"}.
+
       ## Per-agent guides
       #{guides}
     TXT

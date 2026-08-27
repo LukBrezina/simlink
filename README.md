@@ -52,6 +52,21 @@ short version for Claude Code:
 claude mcp add --transport http sms "https://your-host/mcp/<MCP_TOKEN>"
 ```
 
+### REST API (no MCP client needed)
+
+The same token works against a plain JSON API — handy for scripts and agents
+without MCP support:
+
+```bash
+H='Authorization: Bearer <MCP_TOKEN>'
+curl -sX POST https://your-host/api/sms -H "$H" -H 'Content-Type: application/json' \
+  -d '{"to":"+420777123456","body":"hello"}'          # 202 → queued message
+curl -s https://your-host/api/sms -H "$H"              # sent messages + status
+curl -sX POST https://your-host/api/sms/fetch -H "$H" -H 'Content-Type: application/json' \
+  -d '{"box":"inbox","limit":10}'                      # 202 → {"request_id":…,"pending":true}
+curl -s https://your-host/api/sms/fetch/<request_id> -H "$H"  # 202 while pending, 200 with messages
+```
+
 ### Agents can self-register
 
 An agent that discovers SimLink can create an account for its human without a

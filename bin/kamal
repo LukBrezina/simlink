@@ -1,4 +1,8 @@
-#!/usr/bin/env ruby
-require "rubygems"
-require "bundler/setup"
-load Gem.bin_path("kamal", "kamal")
+#!/usr/bin/env bash
+# Kamal, with .env sourced first — deploy.yml reads SIMLINK_SSH_HOST/APP_HOST from
+# the shell and Kamal 2 does not auto-load .env. Use this for every kamal command
+# (deploy, console, shell, logs, dbc), not just deploys.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+set -a; [ -f .env ] && . ./.env; set +a
+exec bundle exec kamal "$@"

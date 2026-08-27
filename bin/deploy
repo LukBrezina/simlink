@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Deploy SimLink. Sources .env (Tailscale SIMLINK_SSH_HOST + secrets) which Kamal
-# does not auto-load for deploy.yml, then runs kamal. Commit first — Kamal builds
-# from git HEAD.
+# Deploy SimLink. Commit first — Kamal builds from git HEAD.
+# (bin/kamal sources .env; this is just the shorthand.)
 set -euo pipefail
-cd "$(dirname "$0")/.."
-set -a; [ -f .env ] && . ./.env; set +a
-exec bin/kamal deploy "$@"
+exec "$(dirname "$0")/kamal" deploy "$@"

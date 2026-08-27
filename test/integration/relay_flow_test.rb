@@ -61,6 +61,43 @@ class RelayFlowTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "rest api: same token, same tools, plain json" do
+    h = { "Authorization" => "Bearer #{@mcp_token}", "Content-Type" => "application/json" }
+
+    post "/api/sms", params: { to: "+420123456789", body: "hi" }.to_json, headers: h
+    assert_response :accepted
+    assert_equal "queued", JSON.parse(@response.body)["status"]
+
+    post "/api/sms", params: { to: "+420123456789" }.to_json, headers: h
+    assert_response :unprocessable_entity
+
+    get "/api/sms", headers: h
+    assert_response :ok
+    assert_equal 1, JSON.parse(@response.body)["messages"].size
+
+    post "/api/sms/fetch", params: { box: "inbox" }.to_json, headers: h
+    assert_response :accepted
+    req_id = JSON.parse(@response.body)["request_id"]
+
+    get "/api/sms/fetch/#{req_id}", headers: h
+    assert_response :accepted # phone hasn't answered yet
+
+    get "/api/v1/read_requests", headers: { "Authorization" => "Bearer #{@device_token}" }
+    post "/api/v1/read_requests/#{req_id}/results",
+         params: { messages: [ { from: "+420999", body: "code 123", date: Time.current.iso8601, type: "inbox" } ] },
+         headers: { "Authorization" => "Bearer #{@device_token}" }
+
+    get "/api/sms/fetch/#{req_id}", headers: h
+    assert_response :ok
+    assert_equal "code 123", JSON.parse(@response.body)["messages"].first["body"]
+
+    get "/api/sms/fetch/999999", headers: h
+    assert_response :unprocessable_entity
+
+    get "/api/sms"
+    assert_response :unauthorized
+  end
+
   test "full send loop: agent queues, phone claims and confirms" do
     # 1. Agent sends
     result = tool("send_sms", { to: "+420123456789", body: "hello" })

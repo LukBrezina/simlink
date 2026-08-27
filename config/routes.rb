@@ -25,6 +25,14 @@ Rails.application.routes.draw do
   # --- Device pairing (web, session-auth): hands a device token to the native app ---
   resource :pairing, only: %i[show create]
 
+  # --- Agent REST API (same Bearer token as /mcp; plain JSON twin of the MCP tools) ---
+  namespace :api do
+    post "sms",           to: "sms#create"       # send_sms
+    get  "sms",           to: "sms#index"        # list_messages
+    post "sms/fetch",     to: "sms#fetch"        # fetch_sms: start a read on the phone
+    get  "sms/fetch/:id", to: "sms#fetch_result" # fetch_sms: poll for the rows
+  end
+
   # --- Device API (phone ↔ server), device-token Bearer auth ---
   namespace :api do
     namespace :v1 do
